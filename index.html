@@ -1,14 +1,2713 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>CD Stats</title><style>body{background:#101622;color:#edf4ff;font:16px/1.55 system-ui;margin:6vh auto;width:min(92%,1000px)}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #344054;padding-bottom:18px}strong,b{color:#64e1cf}h1{font-size:clamp(32px,6vw,64px);letter-spacing:-.05em;margin-bottom:0}p,small{color:#acbbcf}button,select{background:#64e1cf;color:#102332;border:none;padding:12px 18px;border-radius:8px;font:bold 15px system-ui;cursor:pointer}button:hover{filter:brightness(1.15)}section,article{background:#1a2435;border-radius:16px;padding:24px}section{text-align:center;border:2px dashed #516780;margin:32px 0;padding:6vh 12px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px}b{display:block;font-size:32px}article{overflow-wrap:anywhere}.wide{grid-column:1/-1}i{display:block;height:9px;background:#64e1cf;border-radius:5px;margin:5px 0 12px}summary{cursor:pointer}textarea{width:95%;height:160px}
-body{background:#fff;color:#202124;font-family:Roboto,Arial,sans-serif;margin:24px auto}header{border-color:#dadce0}strong{font-size:22px;font-weight:500;color:#444746;display:flex;align-items:center;gap:12px}strong:before{content:'';width:28px;height:28px;border-radius:9px;background:linear-gradient(90deg,#4285f4 25%,#ea4335 25% 50%,#fbbc04 50% 75%,#34a853 75%);clip-path:polygon(0 55%,19% 55%,19% 100%,26% 100%,26% 25%,45% 25%,45% 100%,53% 100%,53% 42%,72% 42%,72% 100%,80% 100%,80% 0,100% 0,100% 100%,0 100%)}p,small{color:#5f6368}#intro{text-align:center;max-width:760px;margin:8vh auto}h1,h2{font-weight:400;letter-spacing:-.035em}h1{font-size:clamp(34px,5vw,54px)}section{background:#f0f6ff;border:1px dashed #8ab4f8;border-radius:28px}section h2{margin:12px 0 0}section p{margin:6px 0 22px}button,select{background:#0b57d0;color:white;border-radius:100px;font:500 15px Roboto,Arial,sans-serif;margin:4px;padding:13px 22px}button:hover{filter:brightness(.94);box-shadow:0 1px 3px #20212433}button+button,select{background:#fff;color:#0b57d0;box-shadow:inset 0 0 0 1px #c4c7c5}summary,b{color:#0b57d0}article,textarea{background:#f8fafd;border:1px solid #e1e5eb;border-radius:22px}article{color:#444746}b{font-weight:500;margin-top:8px}i{background:#4285f4}button:focus-visible,summary:focus-visible{outline:3px solid #8ab4f8;outline-offset:3px}
-.plotScroll{overflow-x:auto;padding:34px 0 38px}.plotArea{display:flex;height:170px;background:repeating-linear-gradient(to top,#e4eaf2 0 1px,transparent 1px 25%)}.plotArea>div{flex:1;position:relative;display:flex;align-items:end;justify-content:center}.plotArea>div>div{width:58%;max-width:52px;border-radius:9px 9px 0 0;position:relative}.plotArea>div:hover{background:#4285f510}.plotArea span,.plotArea small{position:absolute;left:50%;transform:translateX(-50%);font:13px system-ui;color:#435368;white-space:nowrap}.plotArea span{bottom:calc(100% + 5px);font-weight:600}.plotArea small{top:calc(100% + 8px)}.topicRow{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:18px 0;font-size:14px;overflow-wrap:anywhere}.topicRow>div{grid-column:1/-1;background:#edf2f9;border-radius:10px}.topicRow>div>div{height:10px;border-radius:10px;background:#138573}</style><header><strong>CD Stats</strong><small>Local processing only</small></header><div id=intro><h1>Your Chief Delphi activity</h1><p>Explore your reading habits, posts and likes from your Discourse export.</p><section id=drop><svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0b57d0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a5 5 0 0 1-.6-10A7 7 0 0 1 19 9a4.5 4.5 0 0 1-1 9h-1M12 21V10m-4 4 4-4 4 4"/></svg><h2>Drop your export here</h2><p>ZIP archive or extracted CSV files</p><input hidden multiple type=file id=files accept='.zip,.csv'><button onclick='files.click()'>Choose export</button> <button onclick='demo()'>Try sample data</button></section><details><summary>Where do I find my export?</summary><p>Open your Chief Delphi account preferences and request an export of your activity. Download the archive from the notification when ready. Your files stay in this browser tab.</p></details></div><p id=msg role=status></p><div id=panel hidden><h2 id=titlebar></h2><select id=year aria-label='Year' onchange='render()'></select> <button onclick='share()'>Copy summary</button> <button onclick='location.reload()'>Reset</button><p></p><textarea hidden id=copybox readonly></textarea><main id=grid></main></div><script>
-let data=[],sample=false,summaryText='';const decode=b=>new TextDecoder().decode(b),norm=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
-function csv(name,s){let rows=[],r=[],v='',q=false,h;for(let i=0;i<=s.length;i++){let c=s[i]??'\n';if(c==='"'){if(q&&s[i+1]==='"'){v+='"';i++}else q=!q}else if(!q&&[',','\n','\r'].includes(c)){r.push(v);v='';if(c!==','){if(r.some(Boolean)){if(!h)h=r.map(norm);else rows.push(Object.fromEntries(h.map((k,j)=>[k,r[j]||''])))}r=[]}}else v+=c}if(h)data.push({name:norm(name.split('/').pop().slice(0,-4)),rows,h})}
-async function load(list){try{data=[];sample=false;msg.textContent='Reading export…';for(let f of list){if(/\.csv$/i.test(f.name)){csv(f.name,await f.text());continue}let a=new Uint8Array(await f.arrayBuffer()),d=new DataView(a.buffer),u=i=>d.getUint32(i,true),w=i=>d.getUint16(i,true),e=a.length-22;while(e>=0&&u(e)!==0x06054b50)e--;if(e<0)throw Error('Choose a ZIP or CSV file.');let p=u(e+16),total=0;for(let j=0;j<w(e+10);j++){let n=decode(a.slice(p+46,p+46+w(p+28))),l=u(p+42),start=l+30+w(l+26)+w(l+28);if(/\.csv$/i.test(n)){total+=u(p+24);if(total>150e6)throw Error('Archive too large. Select individual CSV files.');let b=a.slice(start,start+u(p+20));if(w(p+10)===8)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();else if(w(p+10))throw Error('Extract the archive first.');csv(n,decode(b))}p+=46+w(p+28)+w(p+30)+w(p+32)}}if(!data.length)throw Error('No CSV files found.');show()}catch(e){msg.textContent=e.message;files.value=''}}
-files.onchange=()=>load(files.files);document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();if(!intro.hidden)load(e.dataTransfer.files)};
-function demo(){sample=true;data=[];csv('user_visits.csv','visited_at,posts_read,time_read\n'+Array.from({length:410},(_,i)=>new Date(Date.UTC(2024,0,1+i+Math.floor(i/6))).toISOString()+','+(10+i*17%93)+','+(180+i*83%1200)).join('\n'));csv('posts.csv','created_at,topic_title\n'+Array.from({length:90},(_,i)=>`2024-${String(i%12+1).padStart(2,'0')}-12,${['Build season','Offseason events','Drive teams'][i%3]}`).join('\n'));show()}
-function date(r){return (r.visited_at||r.visit_date||r.created_at||r.date||r.day||r.post_created_at||'').slice(0,10)}function show(){intro.hidden=true;panel.hidden=false;msg.textContent='';titlebar.textContent=sample?'Sample activity':'Your activity';year.replaceChildren(new Option('All years',''));let ys=new Set;for(let t of data)for(let r of t.rows)if(/^\d{4}-/.test(date(r)))ys.add(date(r).slice(0,4));for(let y of [...ys].sort().reverse())year.add(new Option(y,y));render()}
-function node(parent,tag,s){let a=document.createElement(tag);a.textContent=s;parent.append(a);return a}function render(){grid.replaceChildren();copybox.hidden=true;let y=year.value;summaryText=(sample?'Sample — ':'')+'Chief Delphi • '+(y||'All years')+'\n';function stat(k,v){let a=node(grid,'article',k);node(a,'b',v.toLocaleString());summaryText+=k+': '+v.toLocaleString()+'\n'}function chart(k,entries){if(!entries.length)return;let a=node(grid,'article','');a.className='wide';node(a,'h3',k);let max=Math.max(1,...entries.map(x=>x[1]));a.style.minWidth='0';if(k.startsWith('Top')){for(let [l,v] of entries){let row=node(a,'div','');row.className='topicRow';node(row,'span',l);node(row,'strong',v.toLocaleString());let track=node(row,'div','');node(track,'div','').style.width=100*v/max+'%'}return}let box=node(a,'div','');box.className='plotScroll';let plot=node(box,'div','');plot.className='plotArea';plot.style.minWidth=entries.length*(k.includes('month')?76:36)+'px';for(let [l,v] of entries){let col=node(plot,'div','');col.title=l+': '+v.toLocaleString();let bar=node(col,'div','');bar.style.height=100*v/max+'%';bar.style.background=v===max?'#0b57d0':'#8ab4f8';node(bar,'span',v.toLocaleString());node(col,'small',l)}}let charts=[],inventory=[];for(let {name,rows,h} of data){let dated=rows.some(r=>date(r));inventory.push(name+' — '+rows.length+' rows'+(dated?'':' (undated)'));if(y&&!dated)continue;let rs=rows.filter(r=>date(r).startsWith(y)),label=name.replaceAll('_',' ');if(/visit/.test(name)){let days=[...new Set(rs.map(date).filter(s=>/^\d{4}-\d\d-\d\d$/.test(s)))].sort();if(days.length){stat('Days visited',days.length);let best=0,run=0,last=0,w=Array(7).fill(0),m=new Map;for(let s of days){let t=Date.parse(s);run=t-last===86400000?run+1:1;best=Math.max(best,run);last=t;w[new Date(t).getUTCDay()]++;let key=s.slice(0,7);m.set(key,(m.get(key)||0)+1)}stat('Longest streak (days)',best);charts.push(['Visits by weekday','Sun Mon Tue Wed Thu Fri Sat'.split(' ').map((k,i)=>[k,w[i]])],['Days visited by month',[...m]])}else stat('Visit records',rs.length)}else if(/^(user_)?(posts|likes|likes_given|likes_received|flags|bookmarks|topics|messages|private_messages|badges|post_actions)$/.test(name))stat(label,rs.length);
-if(/visit|stat|summary|^user$/.test(name)){let totals={};for(let key of ['posts_read','time_read','likes_given','likes_received','profile_views','topics_entered','days_visited','post_count'])if(h.includes(key)){let v=rs.reduce((s,r)=>s+(Number(r[key])||0),0);totals[key]=v;stat(key==='time_read'?'Reading hours':key.replaceAll('_',' '),key==='time_read'?+(v/3600).toFixed(1):v)}if(totals.posts_read&&totals.time_read)stat('Seconds per post',Math.round(totals.time_read/totals.posts_read))}
-if(/^(user_)?(posts|likes|likes_given)$/.test(name)){let counts=new Map;for(let r of rs){let k=r.topic_title||r.topic;if(k)counts.set(k,(counts.get(k)||0)+1)}charts.push(['Top topics by '+label,[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10)])}}
-if(!grid.children.length)node(grid,'article','No supported statistics found for this selection.');for(let c of charts)chart(...c);}
-async function share(){try{await navigator.clipboard.writeText(summaryText);msg.textContent='Summary copied.'}catch{copybox.hidden=false;copybox.value=summaryText;copybox.select()}}</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CD Stats — Chief Delphi Activity Analyzer</title>
+<style>
+  /* =========================
+     Minimalist Design Tokens
+     (Google Privacy Policy Style)
+     ========================= */
+  :root {
+    --bg: #ffffff;
+    --surface: #f8f9fa;
+    --surface-hover: #f1f3f4;
+    --border: #dadce0;
+    --text: #202124;
+    --text-muted: #5f6368;
+    --accent: #1a73e8;
+    --accent-secondary: #174ea6;
+    --accent-soft: #e8f0fe;
+    --accent-ink: #ffffff;
+    --grid-line: #e8eaed;
+    --heatmap-empty: #ebedf0;
+    --radius: 8px;
+    --font: 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #121316;
+    --surface: #1e2024;
+    --surface-hover: #282b30;
+    --border: #3c4043;
+    --text: #e8eaed;
+    --text-muted: #9aa0a6;
+    --grid-line: #2f3237;
+    --heatmap-empty: #24272c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container {
+    width: min(94%, 1040px);
+    margin: 0 auto;
+    padding: 0 0 80px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, var(--accent) 50%, var(--accent-secondary) 50%);
+    flex-shrink: 0;
+  }
+
+  .local-note {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* Typography */
+  h1 {
+    font-size: clamp(28px, 4.5vw, 42px);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    margin: 0 0 12px;
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    margin: 0 0 8px;
+  }
+
+  h3 {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 0 0 16px;
+  }
+
+  p {
+    color: var(--text-muted);
+    margin: 0 0 12px;
+  }
+
+  /* Intro & Dropzone */
+  #intro {
+    max-width: 680px;
+    margin: 6vh auto 0;
+  }
+
+  .dropzone {
+    margin: 28px 0;
+    padding: 40px 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .dropzone h2 {
+    margin-top: 10px;
+    font-size: 20px;
+  }
+
+  .drop-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  details.help {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  /* Status message */
+  #msg {
+    min-height: 22px;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin: 8px 0 16px;
+  }
+
+  /* Buttons & Inputs */
+  button, select {
+    font: 500 13.5px/1 var(--font);
+    padding: 9px 14px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  button.primary:hover {
+    filter: brightness(0.93);
+  }
+
+  button:hover:not(.primary), select:hover {
+    background: var(--surface-hover);
+  }
+
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 20px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .color-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+  }
+
+  .color-control input[type="color"] {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .preset-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .preset-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .preset-btn:hover {
+    transform: scale(1.1);
+  }
+
+  /* Grid & Cards */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .viz-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  @media (max-width: 780px) {
+    .viz-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-width: 0;
+  }
+
+  .card.wide {
+    grid-column: 1 / -1;
+  }
+
+  .stat-label {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .stat-value {
+    display: block;
+    font-size: 30px;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    margin-top: 6px;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Monthly Area Chart */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    white-space: nowrap;
+    transform: translate(-50%, -115%);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+    z-index: 10;
+  }
+
+  /* Heatmap */
+  .heatmap-scroll {
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  .heatmap-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .heatmap-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .heatmap-box {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .band-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-muted);
+  }
+
+  .band-swatch-build {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    border: 1.5px solid var(--accent-secondary);
+    background: var(--accent-soft);
+    display: inline-block;
+  }
+
+  .band-swatch-comp {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    border: 1.5px solid #34a853;
+    background: rgba(52, 168, 83, 0.12);
+    display: inline-block;
+  }
+
+  /* Most Mentioned Teams & Ranked Bars */
+  .team-row {
+    display: grid;
+    grid-template-columns: 82px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    margin: 11px 0;
+    font-size: 14px;
+  }
+
+  .team-link {
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+    font-family: var(--mono);
+  }
+
+  .team-link:hover {
+    text-decoration: underline;
+  }
+
+  .team-bar-track {
+    height: 8px;
+    background: var(--surface-hover);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .team-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+  }
+
+  .team-count {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Category Donut */
+  .donut-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .donut-legend {
+    flex: 1;
+    min-width: 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .legend-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 13.5px;
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+
+  .legend-item:hover, .legend-item.active {
+    background: var(--surface-hover);
+  }
+
+  .legend-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Radar Charts */
+  .clock-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .clock-insight {
+    font-size: 13.5px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 14px;
+    text-align: center;
+    width: 100%;
+  }
+
+  .clock-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* Modal (CD Wrapped) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(32, 33, 36, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .modal-stripe {
+    height: 8px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-secondary));
+  }
+
+  .modal-body {
+    padding: 32px 28px 24px;
+    text-align: center;
+  }
+
+  .wrapped-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .wrapped-big {
+    font-size: 48px;
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    margin: 8px 0;
+    line-height: 1.1;
+  }
+
+  .wrapped-sub {
+    font-size: 15px;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .wrapped-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .wrapped-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .wrapped-dot.active {
+    background: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>CD Stats</span>
+    </div>
+    <span class="local-note">Local browser processing only &bull; No data leaves your device</span>
+  </header>
+
+  <!-- Landing / Upload View -->
+  <main id="intro">
+    <h1>Your Chief Delphi activity</h1>
+    <p>Analyze your reading habits, posts, likes, and FRC team mentions directly from your Discourse export archive. Sensitive token files are automatically ignored.</p>
+
+    <section class="dropzone" id="dropzone">
+      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <h2>Drop your Discourse export here</h2>
+      <p>Supports ZIP archives or extracted CSV files (user_archive.csv, visits.csv, likes.csv, badges.csv, bookmarks.csv, etc.)</p>
+      <input type="file" id="fileInput" hidden multiple accept=".zip,.csv">
+      <div class="drop-actions">
+        <button class="primary" id="chooseBtn">Choose export</button>
+        <button id="sampleBtn">Try sample data (2023–2025)</button>
+      </div>
+    </section>
+
+    <details class="help">
+      <summary>Where do I find my Chief Delphi export?</summary>
+      <p style="margin-top:8px">Open your Chief Delphi account Preferences &rarr; Account &rarr; Export your data. When Discourse sends you the archive notification, download the ZIP and drop it above. Everything is parsed in-memory in this browser tab, and <code>auth_tokens.csv</code> / <code>auth_token_logs.csv</code> are skipped automatically.</p>
+    </details>
+  </main>
+
+  <div id="msg" role="status" aria-live="polite"></div>
+
+  <!-- Dashboard View -->
+  <section id="dashboard" hidden>
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <select id="yearSelect" aria-label="Filter by year"></select>
+        <button class="primary" id="wrappedBtn">CD Wrapped</button>
+        <button id="copyBtn">Copy summary</button>
+        <button id="pngBtn">Download PNG</button>
+        <button id="zipPackBtn">Download ZIP pack</button>
+        <button id="resetDataBtn">Reset data</button>
+      </div>
+
+      <div class="toolbar-group">
+        <label class="color-control" title="Primary accent color">
+          <span>Primary</span>
+          <input type="color" id="primaryPicker" value="#1a73e8" aria-label="Primary color">
+        </label>
+        <label class="color-control" title="Secondary accent color">
+          <span>Secondary</span>
+          <input type="color" id="secondaryPicker" value="#174ea6" aria-label="Secondary color">
+        </label>
+        <div class="preset-row" aria-label="Color presets">
+          <button class="preset-btn" data-p="#1a73e8" data-s="#174ea6" style="background:#1a73e8" title="Blue" aria-label="Blue preset"></button>
+          <button class="preset-btn" data-p="#d93025" data-s="#a50e0e" style="background:#d93025" title="Red" aria-label="Red preset"></button>
+          <button class="preset-btn" data-p="#00897b" data-s="#005b4f" style="background:#00897b" title="Teal" aria-label="Teal preset"></button>
+          <button class="preset-btn" data-p="#7b1fa2" data-s="#4a0072" style="background:#7b1fa2" title="Purple" aria-label="Purple preset"></button>
+          <button class="preset-btn" data-p="#e8710a" data-s="#b04a00" style="background:#e8710a" title="Orange" aria-label="Orange preset"></button>
+          <button class="preset-btn" data-p="#37474f" data-s="#102027" style="background:#37474f" title="Dark Slate" aria-label="Dark Slate preset"></button>
+        </div>
+        <button id="resetColorBtn">Reset</button>
+        <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode" title="Switch light/dark theme">Dark</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <div class="viz-grid">
+      <article class="card wide">
+        <h3>Monthly Activity</h3>
+        <div class="chart-wrap">
+          <svg id="monthlySvg" viewBox="0 0 880 220" width="100%" style="display:block;min-width:540px"></svg>
+          <div class="chart-tooltip" id="monthlyTooltip"></div>
+        </div>
+      </article>
+
+      <article class="card wide">
+        <h3>Contribution Heatmap</h3>
+        <div class="heatmap-meta">
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center">
+            <label class="band-toggle">
+              <input type="checkbox" id="toggleBuildBand" checked>
+              <span class="band-swatch-build"></span>
+              <span>Build Season (Jan–Feb)</span>
+            </label>
+            <label class="band-toggle">
+              <input type="checkbox" id="toggleCompBand" checked>
+              <span class="band-swatch-comp"></span>
+              <span>Competition (Mar–Apr)</span>
+            </label>
+          </div>
+          <div class="heatmap-legend">
+            <span>Less</span>
+            <span class="heatmap-box" style="background:var(--heatmap-empty)"></span>
+            <span class="heatmap-box" id="leg1"></span>
+            <span class="heatmap-box" id="leg2"></span>
+            <span class="heatmap-box" id="leg3"></span>
+            <span class="heatmap-box" id="leg4"></span>
+            <span>More</span>
+          </div>
+        </div>
+        <div class="heatmap-scroll" id="heatmapWrap"></div>
+      </article>
+
+      <article class="card">
+        <h3>Most Mentioned Teams</h3>
+        <div id="teamsWrap"></div>
+      </article>
+
+      <article class="card">
+        <h3>Category Breakdown</h3>
+        <div id="categoryWrap"></div>
+      </article>
+
+      <article class="card">
+        <h3>Favorite Topics</h3>
+        <div id="favTopicsWrap"></div>
+      </article>
+
+      <article class="card">
+        <h3>Favorite Badges</h3>
+        <div id="favBadgesWrap"></div>
+      </article>
+
+      <article class="card wide">
+        <h3>Favorite Categories</h3>
+        <div id="favCategoriesWrap"></div>
+      </article>
+
+      <article class="card">
+        <h3>24-Hour Activity</h3>
+        <div class="clock-layout">
+          <div style="position:relative;display:inline-block">
+            <svg id="clockSvg" width="320" height="320" viewBox="0 0 320 320"></svg>
+            <div class="chart-tooltip" id="clockTooltip"></div>
+          </div>
+          <div class="clock-insight" id="clockInsight"></div>
+          <div class="clock-note" id="clockNote"></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>Day-by-Day</h3>
+        <div class="clock-layout">
+          <div style="position:relative;display:inline-block">
+            <svg id="weekdaySvg" width="320" height="320" viewBox="0 0 320 320"></svg>
+            <div class="chart-tooltip" id="weekdayTooltip"></div>
+          </div>
+          <div class="clock-insight" id="weekdayInsight"></div>
+          <div class="clock-note" id="weekdayNote"></div>
+        </div>
+      </article>
+    </div>
+  </section>
+</div>
+
+<!-- CD Wrapped Modal -->
+<div class="modal-backdrop" id="wrappedModal" role="dialog" aria-modal="true" aria-label="CD Wrapped">
+  <div class="modal-card">
+    <div class="modal-stripe"></div>
+    <div class="modal-body" id="wrappedBody"></div>
+    <div class="modal-footer">
+      <button id="wrappedPrev">Back</button>
+      <div class="wrapped-dots" id="wrappedDots"></div>
+      <div style="display:flex;gap:6px">
+        <button id="wrappedClose">Close</button>
+        <button class="primary" id="wrappedNext">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================
+     State & DOM References
+     ========================= */
+  let datasets = [];
+  let prefsData = null;
+  let isSample = false;
+  let currentSummary = null;
+  let summaryText = '';
+  let wrappedSlides = [];
+  let wrappedIndex = 0;
+
+  const IGNORED_FILES = new Set(['auth_tokens', 'auth_token_logs']);
+  const DEFAULT_COLORS = {
+    primary: '#1a73e8',
+    secondary: '#174ea6'
+  };
+  let activeColors = { ...DEFAULT_COLORS };
+  let activeTheme = 'light';
+
+  const $ = (id) => document.getElementById(id);
+  const elMsg = $('msg');
+  const elIntro = $('intro');
+  const elDashboard = $('dashboard');
+  const elDropzone = $('dropzone');
+  const elFileInput = $('fileInput');
+  const elYear = $('yearSelect');
+  const elPrimaryPicker = $('primaryPicker');
+  const elSecondaryPicker = $('secondaryPicker');
+
+  /* =========================
+     Color & WCAG Contrast Utilities
+     ========================= */
+  function hexToRgb(hex) {
+    const clean = (hex || '').replace('#', '').trim();
+    if (clean.length === 3) {
+      return {
+        r: parseInt(clean[0] + clean[0], 16),
+        g: parseInt(clean[1] + clean[1], 16),
+        b: parseInt(clean[2] + clean[2], 16)
+      };
+    }
+    if (clean.length === 6) {
+      return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16)
+      };
+    }
+    return { r: 26, g: 115, b: 232 };
+  }
+
+  function relativeLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const toLinear = (c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  }
+
+  function pickContrastInk(hex) {
+    const lum = relativeLuminance(hex);
+    const contrastWhite = (1.0 + 0.05) / (lum + 0.05);
+    const contrastDark = (lum + 0.05) / (0.12 + 0.05);
+    return contrastWhite >= contrastDark ? '#ffffff' : '#202124';
+  }
+
+  function applyColors(primary, secondary, save = true) {
+    const p = /^#[0-9a-f]{6}$/i.test(primary) ? primary : DEFAULT_COLORS.primary;
+    const s = /^#[0-9a-f]{6}$/i.test(secondary) ? secondary : p;
+    const { r, g, b } = hexToRgb(p);
+    const ink = pickContrastInk(p);
+
+    activeColors = { primary: p, secondary: s };
+    elPrimaryPicker.value = p;
+    elSecondaryPicker.value = s;
+
+    const root = document.documentElement;
+    root.style.setProperty('--accent', p);
+    root.style.setProperty('--accent-secondary', s);
+    root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${activeTheme === 'dark' ? 0.22 : 0.12})`);
+    root.style.setProperty('--accent-ink', ink);
+
+    $('leg1').style.background = `rgba(${r}, ${g}, ${b}, 0.25)`;
+    $('leg2').style.background = `rgba(${r}, ${g}, ${b}, 0.50)`;
+    $('leg3').style.background = `rgba(${r}, ${g}, ${b}, 0.75)`;
+    $('leg4').style.background = p;
+
+    if (save) {
+      try {
+        localStorage.setItem('cdstats_manual_colors', JSON.stringify(activeColors));
+      } catch (_) { /* ignore storage errors */ }
+    }
+  }
+
+  function restoreColors() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cdstats_manual_colors') || 'null');
+      if (saved && saved.primary) {
+        applyColors(saved.primary, saved.secondary || saved.primary, false);
+        return;
+      }
+    } catch (_) { /* ignore */ }
+    applyColors(DEFAULT_COLORS.primary, DEFAULT_COLORS.secondary, false);
+  }
+
+  function applyTheme(theme, save = true) {
+    activeTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', activeTheme);
+    const btn = $('themeToggleBtn');
+    if (btn) {
+      btn.textContent = activeTheme === 'dark' ? 'Light' : 'Dark';
+      btn.setAttribute('aria-pressed', activeTheme === 'dark' ? 'true' : 'false');
+    }
+    applyColors(activeColors.primary, activeColors.secondary, false);
+    if (save) {
+      try {
+        localStorage.setItem('cdstats_theme', activeTheme);
+      } catch (_) { /* ignore storage errors */ }
+    }
+    if (!elDashboard.hidden) renderDashboard();
+  }
+
+  function restoreTheme() {
+    let saved = null;
+    try {
+      saved = localStorage.getItem('cdstats_theme');
+    } catch (_) { /* ignore */ }
+    applyTheme(saved || 'light', false);
+  }
+
+  /* =========================
+     CSV & ZIP Parsing
+     ========================= */
+  const decodeUtf8 = (buf) => new TextDecoder().decode(buf);
+  const normKey = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+  function parseCsv(fileName, text) {
+    const cleanName = normKey(fileName.split('/').pop().replace(/\.csv$/i, ''));
+    if (IGNORED_FILES.has(cleanName)) return;
+
+    const rows = [];
+    let row = [];
+    let val = '';
+    let inQuotes = false;
+    let headers = null;
+
+    for (let i = 0; i <= text.length; i++) {
+      const ch = i < text.length ? text[i] : '\n';
+      if (ch === '"') {
+        if (inQuotes && text[i + 1] === '"') {
+          val += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (!inQuotes && (ch === ',' || ch === '\n' || ch === '\r')) {
+        row.push(val);
+        val = '';
+        if (ch !== ',') {
+          if (row.some((cell) => cell !== '')) {
+            if (!headers) {
+              headers = row.map(normKey);
+            } else {
+              const obj = {};
+              for (let j = 0; j < headers.length; j++) {
+                obj[headers[j]] = row[j] || '';
+              }
+              rows.push(obj);
+            }
+          }
+          row = [];
+        }
+      } else {
+        val += ch;
+      }
+    }
+
+    if (headers && rows.length) {
+      datasets.push({ name: cleanName, rows, headers });
+    }
+  }
+
+  async function loadFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    datasets = [];
+    prefsData = null;
+    isSample = false;
+    elMsg.textContent = 'Reading export locally…';
+
+    try {
+      for (const file of fileList) {
+        if (/\.csv$/i.test(file.name)) {
+          parseCsv(file.name, await file.text());
+          continue;
+        }
+        if (/preferences\.json$/i.test(file.name)) {
+          try { prefsData = JSON.parse(await file.text()); } catch (_) { /* ignore */ }
+          continue;
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const view = new DataView(bytes.buffer);
+        const u32 = (i) => view.getUint32(i, true);
+        const u16 = (i) => view.getUint16(i, true);
+
+        let eocd = bytes.length - 22;
+        while (eocd >= 0 && u32(eocd) !== 0x06054b50) eocd--;
+        if (eocd < 0) throw new Error('Please choose a valid .zip or .csv file.');
+
+        let ptr = u32(eocd + 16);
+        const entryCount = u16(eocd + 10);
+        let totalSize = 0;
+
+        for (let i = 0; i < entryCount; i++) {
+          const nameLen = u16(ptr + 28);
+          const extraLen = u16(ptr + 30);
+          const commentLen = u16(ptr + 32);
+          const name = decodeUtf8(bytes.slice(ptr + 46, ptr + 46 + nameLen));
+          const method = u16(ptr + 10);
+          const compSize = u32(ptr + 20);
+          const uncompSize = u32(ptr + 24);
+          const localOffset = u32(ptr + 42);
+          const dataStart = localOffset + 30 + u16(localOffset + 26) + u16(localOffset + 28);
+
+          if (/\.csv$/i.test(name) || /preferences\.json$/i.test(name)) {
+            const base = normKey(name.split('/').pop().replace(/\.csv$/i, ''));
+            if (!IGNORED_FILES.has(base)) {
+              totalSize += uncompSize;
+              if (totalSize > 150e6) {
+                throw new Error('Archive is too large. Please extract and select individual CSV files.');
+              }
+              let slice = bytes.slice(dataStart, dataStart + compSize);
+              if (method === 8) {
+                const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+                slice = await new Response(stream).arrayBuffer();
+              } else if (method !== 0) {
+                throw new Error('Unsupported ZIP compression method. Please extract the CSVs first.');
+              }
+              if (/preferences\.json$/i.test(name)) {
+                try { prefsData = JSON.parse(decodeUtf8(slice)); } catch (_) { /* ignore */ }
+              } else {
+                parseCsv(name, decodeUtf8(slice));
+              }
+            }
+          }
+          ptr += 46 + nameLen + extraLen + commentLen;
+        }
+      }
+
+      if (!datasets.length) throw new Error('No supported CSV data found inside the selected files.');
+      openDashboard();
+    } catch (err) {
+      elMsg.textContent = err.message || 'Failed to read export.';
+      elFileInput.value = '';
+    }
+  }
+
+  /* =========================
+     Sample Data Generator (2023–2025)
+     ========================= */
+  function loadSampleData() {
+    datasets = [];
+    isSample = true;
+
+    let seed = 1337;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    const visitLines = ['visited_at,posts_read,time_read'];
+    const startMs = Date.UTC(2023, 0, 1);
+    const endMs = Date.UTC(2025, 11, 31);
+    for (let t = startMs; t <= endMs; t += 86400000) {
+      const d = new Date(t);
+      const m = d.getUTCMonth();
+      const isBuild = m === 0 || m === 1;
+      const isComp = m === 2 || m === 3;
+      const chance = isBuild ? 0.88 : isComp ? 0.78 : 0.54;
+      if (rand() < chance) {
+        const read = Math.round((isBuild ? 42 : 20) + rand() * (isBuild ? 92 : 52));
+        const timeSec = Math.round(read * (14 + rand() * 18));
+        visitLines.push(`${d.toISOString().slice(0, 10)},${read},${timeSec}`);
+      }
+    }
+    parseCsv('visits.csv', visitLines.join('\n'));
+
+    const categories = ['Programming', 'Mechanical', 'Electrical', 'General'];
+    const teams = [254, 1678, 1114, 2056, 118, 148, 2910, 4414, 1323, 971];
+    const hourWeights = [3, 2, 1, 1, 0, 1, 2, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 22, 26, 28, 24, 14];
+    const hourPool = [];
+    hourWeights.forEach((w, h) => { for (let i = 0; i < w; i++) hourPool.push(h); });
+
+    const archiveLines = ['topic_title,categories,created_at,raw,like_count'];
+    for (let i = 0; i < 180; i++) {
+      const year = 2023 + (i % 3);
+      const month = Math.floor(rand() * 12);
+      const day = 1 + Math.floor(rand() * 27);
+      const hour = hourPool[Math.floor(rand() * hourPool.length)];
+      const min = Math.floor(rand() * 60);
+      const iso = new Date(Date.UTC(year, month, day, hour, min)).toISOString();
+      const cat = categories[Math.floor(rand() * categories.length)];
+      const t1 = teams[Math.floor(rand() * 6)];
+      const t2 = teams[Math.floor(rand() * teams.length)];
+      const likes = Math.floor(rand() * 14);
+      const raw = `Comparing how team ${t1} and #${t2} packaged their drivetrain for the ${year} game. Also saw FRC ${t1} test this.`;
+      archiveLines.push(`"${year} ${cat} Discussion #${i + 1}","${cat}","${iso}","${raw}",${likes}`);
+    }
+    parseCsv('user_archive.csv', archiveLines.join('\n'));
+
+    const likeLines = ['created_at,topic_title,post_id'];
+    for (let i = 0; i < 310; i++) {
+      const year = 2023 + (i % 3);
+      const month = Math.floor(rand() * 12);
+      const day = 1 + Math.floor(rand() * 27);
+      const hour = hourPool[Math.floor(rand() * hourPool.length)];
+      const min = Math.floor(rand() * 60);
+      const iso = new Date(Date.UTC(year, month, day, hour, min)).toISOString();
+      likeLines.push(`"${iso}","FRC ${year} Thread ${i + 1}",${10000 + i}`);
+    }
+    parseCsv('likes.csv', likeLines.join('\n'));
+
+    const badgeLines = ['badge_name,granted_at'];
+    ['First Like', 'First Quote', 'Autobiographer', 'Regular', 'Nice Reply', 'Devotee', 'Great Topic', 'Aficionado'].forEach((b, i) => {
+      badgeLines.push(`"${b}","202${3 + (i % 3)}-0${1 + (i % 9)}-12T18:00:00Z"`);
+    });
+    parseCsv('badges.csv', badgeLines.join('\n'));
+
+    const bookmarkLines = ['topic_title,created_at'];
+    for (let i = 0; i < 14; i++) {
+      bookmarkLines.push(`"Saved Reference #${i + 1}","202${3 + (i % 3)}-02-1${i % 9}T20:15:00Z"`);
+    }
+    parseCsv('bookmarks.csv', bookmarkLines.join('\n'));
+
+    openDashboard();
+  }
+
+  /* =========================
+     Data Aggregation Helpers
+     ========================= */
+  function extractDateStr(row) {
+    const raw = row.visited_at || row.visit_date || row.created_at || row.granted_at || row.date || row.day || row.post_created_at || '';
+    const match = raw.match(/^\d{4}-\d{2}-\d{2}/);
+    return match ? match[0] : '';
+  }
+
+  function extractLocalHour(row) {
+    const raw = row.created_at || row.post_created_at || row.visited_at || '';
+    if (!raw || !/\d{2}:\d{2}/.test(raw)) return null;
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    return d.getHours();
+  }
+
+  function normalizeCategory(raw) {
+    const s = (raw || '').toLowerCase();
+    if (/program|code|java|c\+\+|python|vision|software|pathplan|command|wpilib|control/.test(s)) return 'Programming';
+    if (/mech|cad|swerve|intake|elevator|arm|drivetrain|chassis|machin|cnc|design/.test(s)) return 'Mechanical';
+    if (/electr|wiring|battery|can|rio|pdh|pdp|sensor|motor|kraken|falcon|neo|pneumat/.test(s)) return 'Electrical';
+    return 'General';
+  }
+
+  function openDashboard() {
+    elIntro.hidden = true;
+    elDashboard.hidden = false;
+    elMsg.textContent = isSample ? 'Showing sample data matching real Discourse export filenames (2023–2025).' : 'Export loaded locally.';
+
+    const years = new Set();
+    for (const ds of datasets) {
+      for (const r of ds.rows) {
+        const d = extractDateStr(r);
+        if (d) years.add(d.slice(0, 4));
+      }
+    }
+
+    elYear.replaceChildren(new Option('All years', ''));
+    [...years].sort().reverse().forEach((y) => elYear.add(new Option(y, y)));
+    renderDashboard();
+  }
+
+  function computeMetrics(yearFilter) {
+    const visitDays = new Set();
+    const monthlyMap = new Map();
+    const dailyMap = new Map();
+    let postsRead = 0;
+    let timeReadSec = 0;
+    let bestReadDay = '';
+    let bestReadSec = 0;
+
+    let postsCreated = 0;
+    let pmsSent = 0;
+    let firstPostDate = '';
+    let queuedPosts = 0;
+    let hasQueued = false;
+    let flagsDealt = 0;
+    let hasFlags = false;
+    let likesGiven = 0;
+    let likesUndone = 0;
+    let likesDeleted = 0;
+    let likesReceived = 0;
+    let hasLikesReceivedSource = false;
+
+    let badgesEarned = 0;
+    let hasBadges = false;
+    let bookmarksCount = 0;
+    let hasBookmarks = false;
+
+    const categoryCounts = new Map();
+    const rawCategoryCounts = new Map();
+    const topicCounts = new Map();
+    const badgeCounts = new Map();
+    const teamCounts = new Map();
+    const hourlyCounts = Array(24).fill(0);
+    const weekdayCounts = Array(7).fill(0);
+    let timestampsWithHours = 0;
+    let dateOnlyCount = 0;
+
+    const hasExplicitPostFile = datasets.some((d) => /^(user_archive|user_posts|posts)$/.test(d.name));
+
+    for (const ds of datasets) {
+      const name = ds.name;
+      const rows = yearFilter
+        ? ds.rows.filter((r) => {
+            const d = extractDateStr(r);
+            return d ? d.startsWith(yearFilter) : false;
+          })
+        : ds.rows;
+
+      if (/visit/.test(name)) {
+        for (const r of rows) {
+          const d = extractDateStr(r);
+          if (d) {
+            visitDays.add(d);
+            const dow = new Date(d + 'T12:00:00Z').getUTCDay();
+            weekdayCounts[dow]++;
+            const pr = Number(r.posts_read) || 0;
+            const tr = Number(r.time_read) || 0;
+            const ym = d.slice(0, 7);
+            monthlyMap.set(ym, (monthlyMap.get(ym) || 0) + (pr || 1));
+            dailyMap.set(d, (dailyMap.get(d) || 0) + (pr || 1));
+            postsRead += pr;
+            timeReadSec += tr;
+            if (tr > bestReadSec) {
+              bestReadSec = tr;
+              bestReadDay = d;
+            }
+          }
+        }
+      }
+
+      if (/^(user_archive|user_posts|posts)$/.test(name)) {
+        postsCreated += rows.length;
+        const hasLikeCol = ds.headers.some((h) => h === 'like_count' || h === 'likes_received');
+        if (hasLikeCol) hasLikesReceivedSource = true;
+
+        for (const r of rows) {
+          const d = extractDateStr(r);
+          if (d) {
+            dailyMap.set(d, (dailyMap.get(d) || 0) + 5);
+            const dow = new Date(d + 'T12:00:00Z').getUTCDay();
+            weekdayCounts[dow]++;
+            if (!firstPostDate || d < firstPostDate) firstPostDate = d;
+          }
+
+          if ((r.post_type || r.is_pm || r.private_message || '').toString().toLowerCase().includes('pm') ||
+              (r.categories || '').toLowerCase() === 'private message') {
+            pmsSent++;
+          }
+
+          if (r.topic_title) {
+            topicCounts.set(r.topic_title, (topicCounts.get(r.topic_title) || 0) + 1);
+          }
+
+          if (hasLikeCol) {
+            likesReceived += Number(r.like_count || r.likes_received) || 0;
+          }
+
+          const hr = extractLocalHour(r);
+          if (hr !== null) {
+            hourlyCounts[hr]++;
+            timestampsWithHours++;
+          } else if (d) {
+            dateOnlyCount++;
+          }
+
+          const catRaw = r.categories || r.category || r.topic_category || r.topic_title || '';
+          const cat = normalizeCategory(catRaw);
+          categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+          if (r.categories || r.category || r.topic_category) {
+            const exact = r.categories || r.category || r.topic_category;
+            rawCategoryCounts.set(exact, (rawCategoryCounts.get(exact) || 0) + 1);
+          }
+
+          const text = `${r.topic_title || ''} ${r.raw || ''} ${r.cooked || ''} ${r.body || ''}`;
+          const seenInPost = new Set();
+          const teamRegex = /(?:(?:team|frc)\s*#?\s*|#)(\d{1,5})\b/gi;
+          let m;
+          while ((m = teamRegex.exec(text)) !== null) {
+            const num = parseInt(m[1], 10);
+            if (num >= 1 && num <= 15000 && !(num >= 2000 && num <= 2035)) {
+              seenInPost.add(num);
+            }
+          }
+          for (const t of seenInPost) {
+            teamCounts.set(t, (teamCounts.get(t) || 0) + 1);
+          }
+        }
+      }
+
+      if (/^(likes|likes_given|user_likes)$/.test(name)) {
+        likesGiven += rows.length;
+        for (const r of rows) {
+          const d = extractDateStr(r);
+          if (d) {
+            const dow = new Date(d + 'T12:00:00Z').getUTCDay();
+            weekdayCounts[dow]++;
+          }
+          if (r.deleted_at) likesUndone++;
+          if ((r.topic_title || '').toLowerCase().includes('[deleted]') || String(r.post_deleted).toLowerCase() === 'true') {
+            likesDeleted++;
+          }
+          const hr = extractLocalHour(r);
+          if (hr !== null) {
+            hourlyCounts[hr]++;
+            timestampsWithHours++;
+          } else if (d) {
+            dateOnlyCount++;
+          }
+        }
+      }
+
+      if (/^likes_received$/.test(name)) {
+        hasLikesReceivedSource = true;
+        likesReceived += rows.length;
+      }
+
+      if (/queued_posts/.test(name)) {
+        hasQueued = true;
+        queuedPosts += rows.length;
+      }
+
+      if (/^flags$/.test(name)) {
+        hasFlags = true;
+        flagsDealt += rows.length;
+      }
+
+      if (!hasExplicitPostFile && name === 'category_preferences') {
+        for (const r of rows) {
+          const catRaw = r.category || r.category_name || r.name || '';
+          if (catRaw) {
+            const cat = normalizeCategory(catRaw);
+            categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+          }
+        }
+      }
+
+      if (/badges/.test(name)) {
+        hasBadges = true;
+        badgesEarned += rows.length;
+        for (const r of rows) {
+          const bName = r.badge_name || r.name || r.badge || '';
+          if (bName) badgeCounts.set(bName, (badgeCounts.get(bName) || 0) + 1);
+        }
+      }
+
+      if (/bookmarks/.test(name)) {
+        hasBookmarks = true;
+        bookmarksCount += rows.length;
+      }
+    }
+
+    const sortedDays = [...visitDays].sort();
+    let longestStreak = 0;
+    let run = 0;
+    let prevMs = 0;
+    for (const d of sortedDays) {
+      const ms = Date.parse(d + 'T00:00:00Z');
+      run = prevMs && (ms - prevMs === 86400000) ? run + 1 : 1;
+      if (run > longestStreak) longestStreak = run;
+      prevMs = ms;
+    }
+
+    let pctDaysVisited = 0;
+    if (sortedDays.length >= 2) {
+      const spanDays = Math.max(1, Math.round((Date.parse(sortedDays[sortedDays.length - 1] + 'T00:00:00Z') - Date.parse(sortedDays[0] + 'T00:00:00Z')) / 86400000) + 1);
+      pctDaysVisited = +((sortedDays.length / spanDays) * 100).toFixed(1);
+    }
+
+    const readingHours = timeReadSec > 0 ? +(timeReadSec / 3600).toFixed(1) : 0;
+    const secPerPost = postsRead > 0 && timeReadSec > 0 ? Math.round(timeReadSec / postsRead) : 0;
+    const likesPerPostAvg = hasLikesReceivedSource && postsCreated > 0 ? +(likesReceived / postsCreated).toFixed(1) : null;
+    const profileViews = prefsData?.user?.profile_view_count ?? null;
+
+    return {
+      year: yearFilter || 'All years',
+      daysVisited: sortedDays.length,
+      pctDaysVisited,
+      longestStreak,
+      postsRead,
+      readingHours,
+      bestReadDay,
+      bestReadHours: bestReadSec > 0 ? +(bestReadSec / 3600).toFixed(1) : 0,
+      secPerPost,
+      postsCreated,
+      pmsSent,
+      firstPostDate,
+      queuedPosts,
+      hasQueued,
+      flagsDealt,
+      hasFlags,
+      likesGiven,
+      likesUndone,
+      likesDeleted,
+      likesReceived: hasLikesReceivedSource ? likesReceived : null,
+      likesPerPostAvg,
+      profileViews,
+      hasBadges,
+      badgesEarned,
+      hasBookmarks,
+      bookmarksCount,
+      monthly: [...monthlyMap.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+      dailyMap,
+      topTeams: [...teamCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10),
+      favTopics: [...topicCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),
+      favBadges: [...badgeCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),
+      favCategories: [...rawCategoryCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),
+      categories: [...categoryCounts.entries()].sort((a, b) => b[1] - a[1]),
+      hourlyCounts,
+      weekdayCounts,
+      timestampsWithHours,
+      dateOnlyCount
+    };
+  }
+
+  /* =========================
+     Animated Count-Up Helper
+     ========================= */
+  function animateValue(el, target, isFloat = false) {
+    if (target === null || target === undefined) {
+      el.textContent = '—';
+      return;
+    }
+    const duration = 380;
+    const start = performance.now();
+    function frame(now) {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const val = target * eased;
+      el.textContent = isFloat
+        ? val.toFixed(1)
+        : Math.round(val).toLocaleString();
+      if (progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================
+     Render Dashboard
+     ========================= */
+  function renderDashboard() {
+    const m = computeMetrics(elYear.value);
+    currentSummary = m;
+
+    const likesReceivedStr = m.likesReceived === null ? '—' : m.likesReceived.toLocaleString();
+    summaryText = [
+      `${isSample ? '[Sample] ' : ''}CD Stats — ${m.year}`,
+      `Posts created: ${m.postsCreated.toLocaleString()}`,
+      `Likes given: ${m.likesGiven.toLocaleString()}`,
+      `Likes received: ${likesReceivedStr}`,
+      `Days visited: ${m.daysVisited.toLocaleString()}`,
+      `Longest streak: ${m.longestStreak.toLocaleString()} days`,
+      `Reading hours: ${m.readingHours}`,
+      `Posts read: ${m.postsRead.toLocaleString()}`,
+      `Seconds per post: ${m.secPerPost}s`
+    ].join('\n');
+
+    const statsGrid = $('statsGrid');
+    statsGrid.innerHTML = '';
+
+    const cards = [
+      { label: 'Posts created', val: m.postsCreated, float: false },
+      { label: 'Likes given', val: m.likesGiven, float: false },
+      { label: 'Likes received', val: m.likesReceived, float: false },
+      { label: 'Likes per post avg', val: m.likesPerPostAvg, float: true },
+      { label: 'Days visited', val: m.daysVisited, float: false },
+      { label: '% of days visited', val: m.pctDaysVisited ? `${m.pctDaysVisited}%` : '—', raw: true },
+      { label: 'Longest streak (days)', val: m.longestStreak, float: false },
+      { label: 'Reading hours', val: m.readingHours, float: true },
+      { label: m.bestReadDay ? `Record day (${m.bestReadDay})` : 'Record reading day', val: m.bestReadHours ? `${m.bestReadHours} hrs` : '—', raw: true },
+      { label: 'Posts read', val: m.postsRead, float: false },
+      { label: 'Seconds per post', val: m.secPerPost, float: false },
+      { label: 'First post', val: m.firstPostDate || '—', raw: true },
+      { label: 'PMs sent', val: m.pmsSent, float: false },
+      { label: 'Likes undone', val: m.likesUndone, float: false },
+      { label: 'Likes to deleted posts', val: m.likesDeleted, float: false }
+    ];
+    if (m.profileViews !== null) cards.push({ label: 'Profile views', val: m.profileViews, float: false });
+    if (m.hasQueued) cards.push({ label: 'Posts in queue', val: m.queuedPosts, float: false });
+    if (m.hasFlags) cards.push({ label: 'Flags dealt', val: m.flagsDealt, float: false });
+    if (m.hasBadges) cards.push({ label: 'Badges earned', val: m.badgesEarned, float: false });
+    if (m.hasBookmarks) cards.push({ label: 'Bookmarks', val: m.bookmarksCount, float: false });
+
+    for (const c of cards) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      const lbl = document.createElement('span');
+      lbl.className = 'stat-label';
+      lbl.textContent = c.label;
+      const valEl = document.createElement('b');
+      valEl.className = 'stat-value';
+      if (c.raw) {
+        valEl.textContent = c.val;
+        valEl.style.fontSize = String(c.val).length > 8 ? '22px' : '30px';
+      } else {
+        valEl.textContent = c.val === null ? '—' : '0';
+      }
+      card.append(lbl, valEl);
+      statsGrid.append(card);
+      if (!c.raw) animateValue(valEl, c.val, c.float);
+    }
+
+    renderMonthlyAreaChart(m.monthly);
+    renderHeatmap(m.dailyMap, elYear.value);
+    renderTeams(m.topTeams);
+    renderCategoryDonut(m.categories);
+    renderRankedBars('favTopicsWrap', m.favTopics, 'post');
+    renderRankedBars('favBadgesWrap', m.favBadges, 'earned');
+    renderRankedBars('favCategoriesWrap', m.favCategories, 'post');
+    renderActivityClock(m.hourlyCounts, m.timestampsWithHours, m.dateOnlyCount);
+    renderWeekdayRadar(m.weekdayCounts);
+  }
+
+  /* =========================
+     Radar Charts (24-Hour & Day-by-Day)
+     ========================= */
+  function drawStandRadar(svgEl, tooltipEl, labels, values, formatTip, ringIdPrefix) {
+    const ns = 'http://www.w3.org/2000/svg';
+    svgEl.innerHTML = '';
+
+    const cx = 160, cy = 160;
+    const outerR = 112;
+    const n = labels.length;
+    const maxVal = Math.max(1, ...values);
+    const styles = getComputedStyle(document.documentElement);
+    const gridColor = styles.getPropertyValue('--grid-line').trim() || '#e8eaed';
+    const textColor = styles.getPropertyValue('--text').trim() || '#202124';
+    const mutedColor = styles.getPropertyValue('--text-muted').trim() || '#5f6368';
+
+    const frameOuter = document.createElementNS(ns, 'circle');
+    frameOuter.setAttribute('cx', cx);
+    frameOuter.setAttribute('cy', cy);
+    frameOuter.setAttribute('r', outerR + 18);
+    frameOuter.setAttribute('fill', 'none');
+    frameOuter.setAttribute('stroke', activeColors.primary);
+    frameOuter.setAttribute('stroke-width', '2');
+    frameOuter.setAttribute('stroke-opacity', '0.55');
+    svgEl.append(frameOuter);
+
+    const frameInner = document.createElementNS(ns, 'circle');
+    frameInner.setAttribute('cx', cx);
+    frameInner.setAttribute('cy', cy);
+    frameInner.setAttribute('r', outerR + 12);
+    frameInner.setAttribute('fill', 'none');
+    frameInner.setAttribute('stroke', gridColor);
+    frameInner.setAttribute('stroke-width', '1');
+    svgEl.append(frameInner);
+
+    const tiers = [
+      { f: 0.2, lbl: 'E' },
+      { f: 0.4, lbl: 'D' },
+      { f: 0.6, lbl: 'C' },
+      { f: 0.8, lbl: 'B' },
+      { f: 1.0, lbl: 'A' }
+    ];
+    tiers.forEach((tier) => {
+      const polyPts = [];
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+        const r = outerR * tier.f;
+        polyPts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+      }
+      const web = document.createElementNS(ns, 'polygon');
+      web.setAttribute('points', polyPts.join(' '));
+      web.setAttribute('fill', 'none');
+      web.setAttribute('stroke', gridColor);
+      web.setAttribute('stroke-width', tier.f === 1 ? '1.5' : '1');
+      web.setAttribute('stroke-dasharray', tier.f === 1 ? '' : '3 3');
+      svgEl.append(web);
+    });
+
+    const dataPts = [];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      const xEnd = cx + outerR * Math.cos(a);
+      const yEnd = cy + outerR * Math.sin(a);
+
+      const spoke = document.createElementNS(ns, 'line');
+      spoke.setAttribute('x1', cx);
+      spoke.setAttribute('y1', cy);
+      spoke.setAttribute('x2', xEnd.toFixed(1));
+      spoke.setAttribute('y2', yEnd.toFixed(1));
+      spoke.setAttribute('stroke', gridColor);
+      spoke.setAttribute('stroke-width', '1');
+      svgEl.append(spoke);
+
+      if (labels[i]) {
+        const lx = cx + (outerR + 30) * Math.cos(a);
+        const ly = cy + (outerR + 30) * Math.sin(a);
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', lx.toFixed(1));
+        t.setAttribute('y', (ly + 4).toFixed(1));
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', textColor);
+        t.setAttribute('font-size', '11');
+        t.setAttribute('font-weight', '600');
+        t.textContent = labels[i];
+        svgEl.append(t);
+      }
+
+      const rVal = outerR * (0.08 + 0.92 * (values[i] / maxVal));
+      dataPts.push({
+        x: cx + rVal * Math.cos(a),
+        y: cy + rVal * Math.sin(a),
+        val: values[i],
+        idx: i
+      });
+    }
+
+    const defs = document.createElementNS(ns, 'defs');
+    const rad = document.createElementNS(ns, 'radialGradient');
+    rad.setAttribute('id', `${ringIdPrefix}Grad`);
+    rad.setAttribute('cx', '50%');
+    rad.setAttribute('cy', '50%');
+    rad.setAttribute('r', '55%');
+    const s1 = document.createElementNS(ns, 'stop');
+    s1.setAttribute('offset', '0%');
+    s1.setAttribute('stop-color', activeColors.primary);
+    s1.setAttribute('stop-opacity', '0.52');
+    const s2 = document.createElementNS(ns, 'stop');
+    s2.setAttribute('offset', '100%');
+    s2.setAttribute('stop-color', activeColors.secondary);
+    s2.setAttribute('stop-opacity', '0.26');
+    rad.append(s1, s2);
+    defs.append(rad);
+    svgEl.append(defs);
+
+    const shape = document.createElementNS(ns, 'polygon');
+    shape.setAttribute('points', dataPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+    shape.setAttribute('fill', `url(#${ringIdPrefix}Grad)`);
+    shape.setAttribute('stroke', activeColors.primary);
+    shape.setAttribute('stroke-width', '2.5');
+    shape.setAttribute('stroke-linejoin', 'round');
+    svgEl.append(shape);
+
+    tiers.forEach((tier) => {
+      const y = cy - outerR * tier.f + 4;
+      const lbl = document.createElementNS(ns, 'text');
+      lbl.setAttribute('x', cx + 4);
+      lbl.setAttribute('y', y.toFixed(1));
+      lbl.setAttribute('font-size', '9');
+      lbl.setAttribute('font-weight', '700');
+      lbl.setAttribute('fill', mutedColor);
+      lbl.textContent = tier.lbl;
+      svgEl.append(lbl);
+    });
+
+    // Invisible hover hit-targets (no visible dots)
+    dataPts.forEach((p) => {
+      const hit = document.createElementNS(ns, 'circle');
+      hit.setAttribute('cx', p.x.toFixed(1));
+      hit.setAttribute('cy', p.y.toFixed(1));
+      hit.setAttribute('r', '10');
+      hit.setAttribute('fill', 'transparent');
+      hit.style.cursor = 'pointer';
+      hit.addEventListener('mouseenter', (ev) => {
+        const rect = svgEl.getBoundingClientRect();
+        tooltipEl.textContent = formatTip(p.idx, p.val);
+        tooltipEl.style.left = `${ev.clientX - rect.left}px`;
+        tooltipEl.style.top = `${ev.clientY - rect.top}px`;
+        tooltipEl.style.opacity = '1';
+      });
+      hit.addEventListener('mouseleave', () => {
+        tooltipEl.style.opacity = '0';
+      });
+      svgEl.append(hit);
+    });
+  }
+
+  function renderActivityClock(hourly, timestampsWithHours, dateOnlyCount) {
+    const svg = $('clockSvg');
+    const tooltip = $('clockTooltip');
+    const insight = $('clockInsight');
+    const note = $('clockNote');
+
+    const formatHour = (h) => {
+      if (h === 0) return '12a';
+      if (h === 12) return '12p';
+      return h < 12 ? `${h}a` : `${h - 12}p`;
+    };
+
+    const labels = Array.from({ length: 24 }, (_, h) => (h % 3 === 0 ? formatHour(h) : ''));
+    drawStandRadar(
+      svg,
+      tooltip,
+      labels,
+      hourly,
+      (idx, val) => `${formatHour(idx)} local: ${val} event${val === 1 ? '' : 's'}`,
+      'hourStand'
+    );
+
+    const total = hourly.reduce((a, b) => a + b, 0);
+    if (total === 0) {
+      insight.textContent = 'No hourly timestamps found in posts or likes for this selection.';
+      note.textContent = dateOnlyCount > 0 ? `${dateOnlyCount} record(s) contained dates only without time-of-day.` : '';
+      return;
+    }
+
+    const maxCount = Math.max(...hourly);
+    const peakHour = hourly.indexOf(maxCount);
+    const lateNight = hourly.slice(22).reduce((a, b) => a + b, 0) + hourly.slice(0, 4).reduce((a, b) => a + b, 0);
+    const earlyBird = hourly.slice(5, 10).reduce((a, b) => a + b, 0);
+    const badge = lateNight > earlyBird ? 'Night Owl' : 'Early Bird';
+    insight.innerHTML = `Peak Hour: <strong>${formatHour(peakHour)} local</strong> (${maxCount} events) &bull; Profile: <strong>${badge}</strong>`;
+    note.textContent = `Based on ${timestampsWithHours.toLocaleString()} timestamped records (local timezone).` + (dateOnlyCount > 0 ? ` ${dateOnlyCount.toLocaleString()} date-only rows skipped.` : '');
+  }
+
+  function renderWeekdayRadar(weekdayCounts) {
+    const svg = $('weekdaySvg');
+    const tooltip = $('weekdayTooltip');
+    const insight = $('weekdayInsight');
+    const note = $('weekdayNote');
+    if (!svg) return;
+
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const fullDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    drawStandRadar(
+      svg,
+      tooltip,
+      days,
+      weekdayCounts,
+      (idx, val) => `${fullDays[idx]}: ${val.toLocaleString()} event${val === 1 ? '' : 's'}`,
+      'dayStand'
+    );
+
+    const total = weekdayCounts.reduce((a, b) => a + b, 0);
+    if (total === 0) {
+      insight.textContent = 'No dated activity found for this selection.';
+      note.textContent = '';
+      return;
+    }
+
+    const maxCount = Math.max(...weekdayCounts);
+    const peakIdx = weekdayCounts.indexOf(maxCount);
+    const weekend = weekdayCounts[0] + weekdayCounts[6];
+    const weekday = total - weekend;
+    const styleLabel = weekend / 2 > weekday / 5 ? 'Weekend Warrior' : 'Weekday Regular';
+    insight.innerHTML = `Peak Day: <strong>${fullDays[peakIdx]}</strong> (${maxCount.toLocaleString()} events) &bull; Profile: <strong>${styleLabel}</strong>`;
+    note.textContent = `Combined across ${total.toLocaleString()} visits, posts, and likes.`;
+  }
+
+  /* =========================
+     Monthly Area Chart
+     ========================= */
+  function renderMonthlyAreaChart(entries) {
+    const svg = $('monthlySvg');
+    const tooltip = $('monthlyTooltip');
+    if (!svg) return;
+    svg.innerHTML = '';
+    if (!entries.length) return;
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const W = 880, H = 220;
+    const padL = 48, padR = 20, padT = 20, padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxVal = Math.max(1, ...entries.map(([, v]) => v));
+    const styles = getComputedStyle(document.documentElement);
+    const gridColor = styles.getPropertyValue('--grid-line').trim() || '#e8eaed';
+    const mutedColor = styles.getPropertyValue('--text-muted').trim() || '#5f6368';
+
+    const defs = document.createElementNS(ns, 'defs');
+    const grad = document.createElementNS(ns, 'linearGradient');
+    grad.setAttribute('id', 'monthlyAreaGrad');
+    grad.setAttribute('x1', '0');
+    grad.setAttribute('y1', '0');
+    grad.setAttribute('x2', '0');
+    grad.setAttribute('y2', '1');
+    const s1 = document.createElementNS(ns, 'stop');
+    s1.setAttribute('offset', '0%');
+    s1.setAttribute('stop-color', activeColors.primary);
+    s1.setAttribute('stop-opacity', '0.28');
+    const s2 = document.createElementNS(ns, 'stop');
+    s2.setAttribute('offset', '100%');
+    s2.setAttribute('stop-color', activeColors.primary);
+    s2.setAttribute('stop-opacity', '0.02');
+    grad.append(s1, s2);
+    defs.append(grad);
+    svg.append(defs);
+
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', padL);
+      line.setAttribute('x2', W - padR);
+      line.setAttribute('y1', y);
+      line.setAttribute('y2', y);
+      line.setAttribute('stroke', gridColor);
+      line.setAttribute('stroke-width', '1');
+      svg.append(line);
+
+      const lbl = document.createElementNS(ns, 'text');
+      lbl.setAttribute('x', padL - 8);
+      lbl.setAttribute('y', y + 4);
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.setAttribute('font-size', '11');
+      lbl.setAttribute('fill', mutedColor);
+      lbl.textContent = Math.round(maxVal * (1 - i / 4)).toLocaleString();
+      svg.append(lbl);
+    }
+
+    const pts = entries.map(([ym, v], i) => {
+      const x = entries.length === 1 ? padL + plotW / 2 : padL + (i / (entries.length - 1)) * plotW;
+      const y = padT + plotH - (v / maxVal) * plotH;
+      return { x, y, ym, v };
+    });
+
+    if (pts.length > 1) {
+      const areaD = `M ${pts[0].x} ${padT + plotH} ` + pts.map((p) => `L ${p.x} ${p.y}`).join(' ') + ` L ${pts[pts.length - 1].x} ${padT + plotH} Z`;
+      const area = document.createElementNS(ns, 'path');
+      area.setAttribute('d', areaD);
+      area.setAttribute('fill', 'url(#monthlyAreaGrad)');
+      svg.append(area);
+
+      const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', lineD);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', activeColors.primary);
+      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('stroke-linecap', 'round');
+      svg.append(path);
+    }
+
+    const labelStep = Math.max(1, Math.ceil(pts.length / 10));
+    pts.forEach((p, i) => {
+      if (i % labelStep === 0 || i === pts.length - 1) {
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', p.x);
+        t.setAttribute('y', H - 10);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('font-size', '11');
+        t.setAttribute('fill', mutedColor);
+        t.textContent = p.ym;
+        svg.append(t);
+      }
+
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', p.x);
+      dot.setAttribute('cy', p.y);
+      dot.setAttribute('r', '4');
+      dot.setAttribute('fill', activeColors.primary);
+      dot.style.cursor = 'pointer';
+      dot.addEventListener('mouseenter', (ev) => {
+        const rect = svg.parentElement.getBoundingClientRect();
+        tooltip.textContent = `${p.ym}: ${p.v.toLocaleString()}`;
+        tooltip.style.left = `${ev.clientX - rect.left}px`;
+        tooltip.style.top = `${ev.clientY - rect.top}px`;
+        tooltip.style.opacity = '1';
+      });
+      dot.addEventListener('mouseleave', () => { tooltip.style.opacity = '0'; });
+      svg.append(dot);
+    });
+  }
+
+  /* =========================
+     Contribution Heatmap
+     ========================= */
+  function renderHeatmap(dailyMap, yearFilter) {
+    const wrap = $('heatmapWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    const showBuild = $('toggleBuildBand') && $('toggleBuildBand').checked;
+    const showComp = $('toggleCompBand') && $('toggleCompBand').checked;
+
+    const allDates = [...dailyMap.keys()].sort();
+    const targetYear = yearFilter || (allDates.length ? allDates[allDates.length - 1].slice(0, 4) : String(new Date().getFullYear()));
+    const startDate = new Date(`${targetYear}-01-01T00:00:00Z`);
+    const endDate = new Date(`${targetYear}-12-31T00:00:00Z`);
+    const maxVal = Math.max(1, ...dailyMap.values());
+    const { r, g, b } = hexToRgb(activeColors.primary);
+    const styles = getComputedStyle(document.documentElement);
+    const emptyColor = styles.getPropertyValue('--heatmap-empty').trim() || '#ebedf0';
+
+    const cell = 12, gap = 3, step = cell + gap;
+    const ns = 'http://www.w3.org/2000/svg';
+    const startDow = startDate.getUTCDay();
+    const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
+    const totalWeeks = Math.ceil((startDow + totalDays) / 7);
+
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', String(totalWeeks * step + 10));
+    svg.setAttribute('height', String(7 * step + 20));
+    svg.setAttribute('viewBox', `0 0 ${totalWeeks * step + 10} ${7 * step + 20}`);
+    svg.style.display = 'block';
+    svg.style.maxWidth = 'none';
+
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(startDate.getTime() + i * 86400000);
+      const iso = d.toISOString().slice(0, 10);
+      const week = Math.floor((startDow + i) / 7);
+      const dow = d.getUTCDay();
+      const month = d.getUTCMonth();
+      const val = dailyMap.get(iso) || 0;
+
+      const rect = document.createElementNS(ns, 'rect');
+      rect.setAttribute('x', String(week * step + 2));
+      rect.setAttribute('y', String(dow * step + 2));
+      rect.setAttribute('width', String(cell));
+      rect.setAttribute('height', String(cell));
+      rect.setAttribute('rx', '2');
+
+      if (val === 0) {
+        rect.setAttribute('fill', emptyColor);
+      } else {
+        const ratio = val / maxVal;
+        const alpha = ratio < 0.25 ? 0.28 : ratio < 0.5 ? 0.52 : ratio < 0.75 ? 0.76 : 1;
+        rect.setAttribute('fill', `rgba(${r}, ${g}, ${b}, ${alpha})`);
+      }
+
+      if (showBuild && (month === 0 || month === 1)) {
+        rect.setAttribute('stroke', activeColors.secondary);
+        rect.setAttribute('stroke-width', '1');
+      } else if (showComp && (month === 2 || month === 3)) {
+        rect.setAttribute('stroke', '#34a853');
+        rect.setAttribute('stroke-width', '1');
+      }
+
+      const title = document.createElementNS(ns, 'title');
+      title.textContent = `${iso}: ${val.toLocaleString()} activity`;
+      rect.append(title);
+      svg.append(rect);
+    }
+
+    wrap.append(svg);
+  }
+
+  /* =========================
+     Most Mentioned Teams & Ranked Bars
+     ========================= */
+  function renderTeams(topTeams) {
+    const wrap = $('teamsWrap');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    if (!topTeams.length) {
+      wrap.innerHTML = '<p style="font-size:13.5px">No FRC team mentions found in this selection.</p>';
+      return;
+    }
+
+    const max = topTeams[0][1];
+    for (const [teamNum, count] of topTeams) {
+      const row = document.createElement('div');
+      row.className = 'team-row';
+
+      const link = document.createElement('a');
+      link.className = 'team-link';
+      link.href = `https://www.thebluealliance.com/team/${teamNum}`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = `Team ${teamNum}`;
+
+      const track = document.createElement('div');
+      track.className = 'team-bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'team-bar-fill';
+      fill.style.width = `${(count / max) * 100}%`;
+      track.append(fill);
+
+      const cnt = document.createElement('span');
+      cnt.className = 'team-count';
+      cnt.textContent = `${count} post${count === 1 ? '' : 's'}`;
+
+      row.append(link, track, cnt);
+      wrap.append(row);
+    }
+  }
+
+  function renderRankedBars(containerId, entries, unit) {
+    const wrap = $(containerId);
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    if (!entries.length) {
+      wrap.innerHTML = '<p style="font-size:13.5px">No data available for this selection.</p>';
+      return;
+    }
+    const max = entries[0][1];
+    for (const [label, count] of entries) {
+      const row = document.createElement('div');
+      row.className = 'team-row';
+      row.style.gridTemplateColumns = 'minmax(0, 1.4fr) 1fr auto';
+
+      const name = document.createElement('span');
+      name.textContent = label;
+      name.style.overflow = 'hidden';
+      name.style.textOverflow = 'ellipsis';
+      name.style.whiteSpace = 'nowrap';
+      name.title = label;
+
+      const track = document.createElement('div');
+      track.className = 'team-bar-track';
+      const fill = document.createElement('div');
+      fill.className = 'team-bar-fill';
+      fill.style.width = `${(count / max) * 100}%`;
+      track.append(fill);
+
+      const cnt = document.createElement('span');
+      cnt.className = 'team-count';
+      cnt.textContent = unit === 'earned' ? `${count}` : `${count} post${count === 1 ? '' : 's'}`;
+
+      row.append(name, track, cnt);
+      wrap.append(row);
+    }
+  }
+
+  /* =========================
+     Category Breakdown Donut
+     ========================= */
+  function renderCategoryDonut(categories) {
+    const wrap = $('categoryWrap');
+    wrap.innerHTML = '';
+
+    if (!categories.length) {
+      wrap.innerHTML = '<p style="font-size:13.5px">No category data found in this export.</p>';
+      return;
+    }
+
+    const total = categories.reduce((s, [, v]) => s + v, 0);
+    const palette = [activeColors.primary, activeColors.secondary, '#34a853', '#fbbc04', '#9aa0a6'];
+    const styles = getComputedStyle(document.documentElement);
+    const textColor = styles.getPropertyValue('--text').trim() || '#202124';
+    const mutedColor = styles.getPropertyValue('--text-muted').trim() || '#5f6368';
+
+    const layout = document.createElement('div');
+    layout.className = 'donut-layout';
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '180');
+    svg.setAttribute('height', '180');
+    svg.setAttribute('viewBox', '0 0 180 180');
+
+    const cx = 90, cy = 90, r = 64, strokeW = 24;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+
+    const svgFont = "'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+
+    const centerVal = document.createElementNS(ns, 'text');
+    centerVal.setAttribute('x', cx);
+    centerVal.setAttribute('y', cy - 2);
+    centerVal.setAttribute('text-anchor', 'middle');
+    centerVal.setAttribute('font-size', '22');
+    centerVal.setAttribute('font-weight', '500');
+    centerVal.setAttribute('font-family', svgFont);
+    centerVal.setAttribute('fill', textColor);
+    centerVal.textContent = total.toLocaleString();
+
+    const centerLbl = document.createElementNS(ns, 'text');
+    centerLbl.setAttribute('x', cx);
+    centerLbl.setAttribute('y', cy + 16);
+    centerLbl.setAttribute('text-anchor', 'middle');
+    centerLbl.setAttribute('font-size', '11');
+    centerLbl.setAttribute('font-family', svgFont);
+    centerLbl.setAttribute('fill', mutedColor);
+    centerLbl.textContent = 'Total';
+
+    const legend = document.createElement('div');
+    legend.className = 'donut-legend';
+    const slices = [];
+    const legendRows = [];
+
+    const setActive = (idx) => {
+      if (idx === -1) {
+        centerVal.textContent = total.toLocaleString();
+        centerLbl.textContent = 'Total';
+        slices.forEach((s) => s.setAttribute('opacity', '1'));
+        legendRows.forEach((l) => l.classList.remove('active'));
+      } else {
+        const [cat, val] = categories[idx];
+        centerVal.textContent = `${Math.round((val / total) * 100)}%`;
+        centerLbl.textContent = cat;
+        slices.forEach((s, i) => s.setAttribute('opacity', i === idx ? '1' : '0.28'));
+        legendRows.forEach((l, i) => l.classList.toggle('active', i === idx));
+      }
+    };
+
+    categories.forEach(([cat, val], idx) => {
+      const color = palette[idx % palette.length];
+      const len = (val / total) * circ;
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', cx);
+      circle.setAttribute('cy', cy);
+      circle.setAttribute('r', r);
+      circle.setAttribute('fill', 'none');
+      circle.setAttribute('stroke', color);
+      circle.setAttribute('stroke-width', strokeW);
+      circle.setAttribute('stroke-dasharray', `${len} ${circ}`);
+      circle.setAttribute('stroke-dashoffset', `${-offset}`);
+      circle.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+      circle.style.cursor = 'pointer';
+      circle.style.transition = 'opacity 0.15s ease';
+      circle.addEventListener('mouseenter', () => setActive(idx));
+      circle.addEventListener('mouseleave', () => setActive(-1));
+      svg.append(circle);
+      slices.push(circle);
+      offset += len;
+
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = `<span class="legend-left"><span class="legend-swatch" style="background:${color}"></span>${cat}</span><span>${val} (${Math.round((val / total) * 100)}%)</span>`;
+      item.addEventListener('mouseenter', () => setActive(idx));
+      item.addEventListener('mouseleave', () => setActive(-1));
+      legend.append(item);
+      legendRows.push(item);
+    });
+
+    svg.append(centerVal, centerLbl);
+    layout.append(svg, legend);
+    wrap.append(layout);
+  }
+
+  /* =========================
+     CD Wrapped Modal
+     ========================= */
+  function openWrapped() {
+    if (!currentSummary) return;
+    const m = currentSummary;
+    const topTeam = m.topTeams.length ? `Team ${m.topTeams[0][0]}` : 'N/A';
+    const topCat = m.categories.length ? m.categories[0][0] : 'General';
+
+    wrappedSlides = [
+      { kicker: `CD Wrapped • ${m.year}`, big: m.daysVisited.toLocaleString(), sub: 'Total days visited on Chief Delphi' },
+      { kicker: 'Longest Streak', big: `${m.longestStreak} days`, sub: 'Consecutive days checking the forums' },
+      { kicker: 'Deep Reading', big: `${m.readingHours} hrs`, sub: `${m.postsRead.toLocaleString()} posts read (${m.secPerPost}s avg)` },
+      { kicker: 'Community Voice', big: m.postsCreated.toLocaleString(), sub: `Posts created &bull; ${m.likesGiven.toLocaleString()} likes given` },
+      { kicker: 'Top Category', big: topCat, sub: `Most mentioned team: ${topTeam}` }
+    ];
+    wrappedIndex = 0;
+    renderWrappedSlide();
+    $('wrappedModal').classList.add('open');
+  }
+
+  function renderWrappedSlide() {
+    const s = wrappedSlides[wrappedIndex];
+    $('wrappedBody').innerHTML = `
+      <div class="wrapped-kicker">${s.kicker}</div>
+      <div class="wrapped-big">${s.big}</div>
+      <p class="wrapped-sub">${s.sub}</p>
+    `;
+    const dots = $('wrappedDots');
+    dots.innerHTML = '';
+    wrappedSlides.forEach((_, i) => {
+      const d = document.createElement('span');
+      d.className = `wrapped-dot${i === wrappedIndex ? ' active' : ''}`;
+      dots.append(d);
+    });
+    $('wrappedPrev').disabled = wrappedIndex === 0;
+    $('wrappedNext').textContent = wrappedIndex === wrappedSlides.length - 1 ? 'Done' : 'Next';
+  }
+
+  /* =========================
+     Copy Summary, PNG Scorecard & ZIP Pack
+     ========================= */
+  function copySummary() {
+    const ta = document.createElement('textarea');
+    ta.value = summaryText;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      elMsg.textContent = 'Summary copied to clipboard.';
+    } catch (_) {
+      elMsg.textContent = 'Could not copy summary automatically.';
+    }
+    ta.remove();
+  }
+
+  function buildScorecardCanvas(m) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 960;
+    canvas.height = 500;
+    const ctx = canvas.getContext('2d');
+    const isDark = activeTheme === 'dark';
+
+    ctx.fillStyle = isDark ? '#121316' : '#ffffff';
+    ctx.fillRect(0, 0, 960, 500);
+
+    const grad = ctx.createLinearGradient(0, 0, 960, 0);
+    grad.addColorStop(0, activeColors.primary);
+    grad.addColorStop(1, activeColors.secondary);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 960, 14);
+
+    ctx.fillStyle = isDark ? '#e8eaed' : '#202124';
+    ctx.font = '500 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('CD Stats', 48, 72);
+    ctx.fillStyle = isDark ? '#9aa0a6' : '#5f6368';
+    ctx.font = '400 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`Chief Delphi Activity Summary • ${m.year}`, 48, 102);
+
+    ctx.fillStyle = isDark ? '#3c4043' : '#dadce0';
+    ctx.fillRect(48, 128, 864, 1);
+
+    const items = [
+      ['Posts created', m.postsCreated.toLocaleString()],
+      ['Likes given', m.likesGiven.toLocaleString()],
+      ['Likes received', m.likesReceived === null ? '—' : m.likesReceived.toLocaleString()],
+      ['Days visited', m.daysVisited.toLocaleString()],
+      ['Longest streak', `${m.longestStreak} days`],
+      ['Reading hours', `${m.readingHours} hrs`]
+    ];
+
+    items.forEach(([label, value], i) => {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const x = 48 + col * 292;
+      const y = 170 + row * 124;
+
+      ctx.fillStyle = isDark ? '#1e2024' : '#f8f9fa';
+      ctx.fillRect(x, y, 272, 102);
+      ctx.strokeStyle = isDark ? '#3c4043' : '#dadce0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, 272, 102);
+
+      ctx.fillStyle = isDark ? '#9aa0a6' : '#5f6368';
+      ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(label, x + 20, y + 34);
+
+      ctx.fillStyle = activeColors.primary;
+      ctx.font = '400 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(value, x + 20, y + 76);
+    });
+
+    ctx.fillStyle = isDark ? '#9aa0a6' : '#5f6368';
+    ctx.font = '400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Generated locally with CD Stats', 48, 464);
+
+    return canvas;
+  }
+
+  function downloadScorecardPng() {
+    if (!currentSummary) return;
+    const m = currentSummary;
+    const canvas = buildScorecardCanvas(m);
+    const a = document.createElement('a');
+    a.download = `cd-stats-${m.year.replace(/\s+/g, '-').toLowerCase()}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    elMsg.textContent = 'Scorecard PNG downloaded.';
+  }
+
+  function dataUrlToBytes(dataUrl) {
+    const b64 = dataUrl.split(',')[1];
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      c ^= bytes[i];
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function buildZipBlob(files) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const { name, bytes } of files) {
+      const nameBytes = enc.encode(name);
+      const crc = crc32(bytes);
+      const size = bytes.length;
+
+      const lh = new ArrayBuffer(30 + nameBytes.length);
+      const lv = new DataView(lh);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      new Uint8Array(lh, 30).set(nameBytes);
+      localParts.push(new Uint8Array(lh), bytes);
+
+      const ch = new ArrayBuffer(46 + nameBytes.length);
+      const cv = new DataView(ch);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      new Uint8Array(ch, 46).set(nameBytes);
+      centralParts.push(new Uint8Array(ch));
+
+      offset += 30 + nameBytes.length + size;
+    }
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new ArrayBuffer(22);
+    const ev = new DataView(eocd);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
+  }
+
+  function svgToCanvasPngBytes(svgEl, maxWidth, maxHeight, title) {
+    return new Promise((resolve, reject) => {
+      if (!svgEl) return resolve(null);
+      const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+      const natW = (vb && vb.width) ? vb.width : (Number(svgEl.getAttribute('width')) || maxWidth);
+      const natH = (vb && vb.height) ? vb.height : (Number(svgEl.getAttribute('height')) || maxHeight);
+      const scale = Math.min(maxWidth / natW, maxHeight / natH);
+      const drawW = Math.round(natW * scale);
+      const drawH = Math.round(natH * scale);
+
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(drawW));
+      clone.setAttribute('height', String(drawH));
+      clone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      if (!clone.getAttribute('font-family')) {
+        clone.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif');
+      }
+      const xml = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const isDark = activeTheme === 'dark';
+        const pad = 28;
+        const headerH = title ? 44 : 0;
+        const canvas = document.createElement('canvas');
+        canvas.width = drawW + pad * 2;
+        canvas.height = drawH + pad * 2 + headerH;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = isDark ? '#121316' : '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (title) {
+          ctx.fillStyle = isDark ? '#e8eaed' : '#202124';
+          ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          ctx.fillText(title, pad, pad + 18);
+        }
+        ctx.drawImage(img, pad, pad + headerH, drawW, drawH);
+        URL.revokeObjectURL(url);
+        resolve(dataUrlToBytes(canvas.toDataURL('image/png')));
+      };
+      img.onerror = (e) => {
+        URL.revokeObjectURL(url);
+        reject(e);
+      };
+      img.src = url;
+    });
+  }
+
+  function drawSvgOnto(ctx, svgEl, x, y, w, h) {
+    return new Promise((resolve) => {
+      if (!svgEl) return resolve();
+      const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+      const natW = (vb && vb.width) ? vb.width : (Number(svgEl.getAttribute('width')) || w);
+      const natH = (vb && vb.height) ? vb.height : (Number(svgEl.getAttribute('height')) || h);
+      const scale = Math.min(w / natW, h / natH);
+      const drawW = natW * scale;
+      const drawH = natH * scale;
+      const ox = x + (w - drawW) / 2;
+      const oy = y + (h - drawH) / 2;
+
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(natW));
+      clone.setAttribute('height', String(natH));
+      clone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      if (!clone.getAttribute('font-family')) {
+        clone.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif');
+      }
+      const xml = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, ox, oy, drawW, drawH);
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      img.src = url;
+    });
+  }
+
+  async function buildDashboardOverviewPngBytes(m) {
+    const W = 1040, H = 1120;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const isDark = activeTheme === 'dark';
+    const bg = isDark ? '#121316' : '#ffffff';
+    const surface = isDark ? '#1e2024' : '#f8f9fa';
+    const border = isDark ? '#3c4043' : '#dadce0';
+    const text = isDark ? '#e8eaed' : '#202124';
+    const muted = isDark ? '#9aa0a6' : '#5f6368';
+    const padX = 32;
+    const innerW = W - padX * 2;
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Top accent stripe
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, activeColors.primary);
+    grad.addColorStop(1, activeColors.secondary);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, 12);
+
+    // Header
+    ctx.fillStyle = text;
+    ctx.font = '500 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('CD Stats Overview', padX, 64);
+    ctx.fillStyle = muted;
+    ctx.font = '400 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(`Chief Delphi Activity Summary • ${m.year}`, padX, 92);
+
+    // KPI Grid (2 rows × 5 columns = 10 cards)
+    const kpis = [
+      ['Posts created', m.postsCreated.toLocaleString()],
+      ['Likes given', m.likesGiven.toLocaleString()],
+      ['Likes received', m.likesReceived === null ? '—' : m.likesReceived.toLocaleString()],
+      ['Days visited', m.daysVisited.toLocaleString()],
+      ['% visited', m.pctDaysVisited ? `${m.pctDaysVisited}%` : '—'],
+      ['Longest streak', `${m.longestStreak}d`],
+      ['Reading hours', `${m.readingHours}h`],
+      ['Posts read', m.postsRead.toLocaleString()],
+      ['Profile views', m.profileViews === null ? '—' : m.profileViews.toLocaleString()],
+      ['Badges earned', m.hasBadges ? m.badgesEarned.toLocaleString() : '—']
+    ];
+    const cols = 5, cardGap = 14;
+    const cardW = (innerW - cardGap * (cols - 1)) / cols;
+    const cardH = 88;
+    kpis.forEach(([lbl, val], i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = padX + col * (cardW + cardGap);
+      const y = 116 + row * (cardH + 14);
+      ctx.fillStyle = surface;
+      ctx.fillRect(x, y, cardW, cardH);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, cardW, cardH);
+      ctx.fillStyle = muted;
+      ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(lbl, x + 16, y + 28);
+      ctx.fillStyle = activeColors.primary;
+      ctx.font = '400 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(val, x + 16, y + 68);
+    });
+
+    // Middle Band: Left (Monthly Activity + Contribution Heatmap), Right (24h + Day-by-Day Radars)
+    const bandY = 330;
+    const leftW = 688;
+    const gap = 16;
+    const rightX = padX + leftW + gap;
+    const rightW = innerW - leftW - gap;
+
+    // Left Top: Monthly Activity
+    ctx.fillStyle = surface;
+    ctx.fillRect(padX, bandY, leftW, 250);
+    ctx.strokeStyle = border;
+    ctx.strokeRect(padX, bandY, leftW, 250);
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('MONTHLY ACTIVITY', padX + 20, bandY + 26);
+    await drawSvgOnto(ctx, $('monthlySvg'), padX + 16, bandY + 34, leftW - 32, 206);
+
+    // Left Bottom: Contribution Heatmap
+    const heatY = bandY + 266;
+    ctx.fillStyle = surface;
+    ctx.fillRect(padX, heatY, leftW, 194);
+    ctx.strokeStyle = border;
+    ctx.strokeRect(padX, heatY, leftW, 194);
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('CONTRIBUTION HEATMAP', padX + 20, heatY + 26);
+    await drawSvgOnto(ctx, $('heatmapWrap').querySelector('svg'), padX + 16, heatY + 38, leftW - 32, 144);
+
+    // Right: Combined Radars card (stacked vertically)
+    ctx.fillStyle = surface;
+    ctx.fillRect(rightX, bandY, rightW, 460);
+    ctx.strokeStyle = border;
+    ctx.strokeRect(rightX, bandY, rightW, 460);
+
+    const radarSize = 190;
+    const centerRadarX = rightX + (rightW - radarSize) / 2;
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('24-HOUR ACTIVITY', rightX + 20, bandY + 26);
+    await drawSvgOnto(ctx, $('clockSvg'), centerRadarX, bandY + 34, radarSize, radarSize);
+
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('DAY-BY-DAY', rightX + 20, bandY + 248);
+    await drawSvgOnto(ctx, $('weekdaySvg'), centerRadarX, bandY + 256, radarSize, radarSize);
+
+    // Bottom Row: Category Breakdown + Favorite Topics
+    const midY = 814;
+    const halfW = (innerW - gap) / 2;
+    const catX = padX;
+    const favX = padX + halfW + gap;
+
+    // Category Breakdown
+    ctx.fillStyle = surface;
+    ctx.fillRect(catX, midY, halfW, 240);
+    ctx.strokeStyle = border;
+    ctx.strokeRect(catX, midY, halfW, 240);
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('CATEGORY BREAKDOWN', catX + 20, midY + 26);
+    await drawSvgOnto(ctx, $('categoryWrap').querySelector('svg'), catX + 16, midY + 46, 166, 166);
+
+    const catTotal = m.categories.reduce((s, [, v]) => s + v, 0) || 1;
+    const catPalette = [activeColors.primary, activeColors.secondary, '#34a853', '#fbbc04', '#9aa0a6'];
+    m.categories.slice(0, 5).forEach(([cat, val], idx) => {
+      const ly = midY + 74 + idx * 32;
+      ctx.fillStyle = catPalette[idx % catPalette.length];
+      ctx.fillRect(catX + 196, ly - 10, 12, 12);
+      ctx.fillStyle = text;
+      ctx.font = '500 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(cat, catX + 216, ly + 1);
+      ctx.fillStyle = muted;
+      ctx.font = '400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(`${val} (${Math.round((val / catTotal) * 100)}%)`, catX + halfW - 88, ly + 1);
+    });
+
+    // Favorite Topics
+    ctx.fillStyle = surface;
+    ctx.fillRect(favX, midY, halfW, 240);
+    ctx.strokeStyle = border;
+    ctx.strokeRect(favX, midY, halfW, 240);
+    ctx.fillStyle = muted;
+    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('FAVORITE TOPICS', favX + 20, midY + 26);
+    if (m.favTopics.length) {
+      const maxTopic = m.favTopics[0][1] || 1;
+      m.favTopics.slice(0, 5).forEach(([title, cnt], idx) => {
+        const ty = midY + 64 + idx * 34;
+        const shortTitle = title.length > 26 ? title.slice(0, 25) + '…' : title;
+        ctx.fillStyle = text;
+        ctx.font = '400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(shortTitle, favX + 20, ty);
+        const barX = favX + 225;
+        const barW = 152;
+        ctx.fillStyle = isDark ? '#282b30' : '#e8eaed';
+        ctx.fillRect(barX, ty - 10, barW, 10);
+        ctx.fillStyle = activeColors.primary;
+        ctx.fillRect(barX, ty - 10, Math.max(4, (cnt / maxTopic) * barW), 10);
+        ctx.fillStyle = muted;
+        ctx.font = '500 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.fillText(`${cnt} post${cnt === 1 ? '' : 's'}`, barX + barW + 12, ty);
+      });
+    } else {
+      ctx.fillStyle = muted;
+      ctx.font = '400 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText('No topic data available for this selection.', favX + 20, midY + 80);
+    }
+
+    // Footer
+    ctx.fillStyle = muted;
+    ctx.font = '400 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Generated locally with CD Stats', padX, H - 24);
+    return dataUrlToBytes(canvas.toDataURL('image/png'));
+  }
+
+  async function downloadZipPack() {
+    if (!currentSummary) return;
+    elMsg.textContent = 'Building PNG dashboard and ZIP pack…';
+    try {
+      const m = currentSummary;
+      const slug = m.year.replace(/\s+/g, '-').toLowerCase();
+      const files = [];
+
+      const dashBytes = await buildDashboardOverviewPngBytes(m);
+      if (dashBytes) files.push({ name: '00-dashboard-overview.png', bytes: dashBytes });
+
+      const scCanvas = buildScorecardCanvas(m);
+      files.push({ name: '01-scorecard.png', bytes: dataUrlToBytes(scCanvas.toDataURL('image/png')) });
+
+      const chartExports = [
+        ['02-monthly-activity.png', $('monthlySvg'), 880, 220, `Monthly Activity (${m.year})`],
+        ['03-contribution-heatmap.png', $('heatmapWrap').querySelector('svg'), 820, 140, `Contribution Heatmap (${m.year})`],
+        ['04-24h-activity.png', $('clockSvg'), 360, 360, `24-Hour Activity (${m.year})`],
+        ['05-day-by-day.png', $('weekdaySvg'), 360, 360, `Day-by-Day (${m.year})`]
+      ];
+      for (const [fname, el, w, h, title] of chartExports) {
+        if (el) {
+          const bytes = await svgToCanvasPngBytes(el, w, h, title);
+          if (bytes) files.push({ name: fname, bytes });
+        }
+      }
+
+      const zipBlob = buildZipBlob(files);
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.download = `cd-stats-pack-${slug}.zip`;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      elMsg.textContent = `Downloaded ZIP pack with ${files.length} PNGs.`;
+    } catch (err) {
+      elMsg.textContent = 'Could not generate ZIP pack.';
+    }
+  }
+
+  /* =========================
+     Event Bindings
+     ========================= */
+  $('chooseBtn').addEventListener('click', () => elFileInput.click());
+  $('sampleBtn').addEventListener('click', loadSampleData);
+  elFileInput.addEventListener('change', () => loadFiles(elFileInput.files));
+
+  elDropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    elDropzone.classList.add('dragover');
+  });
+  elDropzone.addEventListener('dragleave', () => elDropzone.classList.remove('dragover'));
+  elDropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    elDropzone.classList.remove('dragover');
+    loadFiles(e.dataTransfer.files);
+  });
+
+  elYear.addEventListener('change', renderDashboard);
+  $('toggleBuildBand').addEventListener('change', () => currentSummary && renderHeatmap(currentSummary.dailyMap, elYear.value));
+  $('toggleCompBand').addEventListener('change', () => currentSummary && renderHeatmap(currentSummary.dailyMap, elYear.value));
+
+  elPrimaryPicker.addEventListener('input', () => {
+    applyColors(elPrimaryPicker.value, elSecondaryPicker.value);
+    if (!elDashboard.hidden) renderDashboard();
+  });
+  elSecondaryPicker.addEventListener('input', () => {
+    applyColors(elPrimaryPicker.value, elSecondaryPicker.value);
+    if (!elDashboard.hidden) renderDashboard();
+  });
+
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyColors(btn.dataset.p, btn.dataset.s);
+      if (!elDashboard.hidden) renderDashboard();
+    });
+  });
+
+  $('resetColorBtn').addEventListener('click', () => {
+    applyColors(DEFAULT_COLORS.primary, DEFAULT_COLORS.secondary);
+    elMsg.textContent = 'Reset to default colors.';
+    if (!elDashboard.hidden) renderDashboard();
+  });
+
+  $('themeToggleBtn').addEventListener('click', () => {
+    applyTheme(activeTheme === 'dark' ? 'light' : 'dark');
+  });
+
+  $('copyBtn').addEventListener('click', copySummary);
+  $('pngBtn').addEventListener('click', downloadScorecardPng);
+  $('zipPackBtn').addEventListener('click', downloadZipPack);
+  $('resetDataBtn').addEventListener('click', () => {
+    datasets = [];
+    elDashboard.hidden = true;
+    elIntro.hidden = false;
+    elMsg.textContent = '';
+    elFileInput.value = '';
+  });
+
+  $('wrappedBtn').addEventListener('click', openWrapped);
+  $('wrappedClose').addEventListener('click', () => $('wrappedModal').classList.remove('open'));
+  $('wrappedPrev').addEventListener('click', () => {
+    if (wrappedIndex > 0) {
+      wrappedIndex--;
+      renderWrappedSlide();
+    }
+  });
+  $('wrappedNext').addEventListener('click', () => {
+    if (wrappedIndex < wrappedSlides.length - 1) {
+      wrappedIndex++;
+      renderWrappedSlide();
+    } else {
+      $('wrappedModal').classList.remove('open');
+    }
+  });
+  $('wrappedModal').addEventListener('click', (e) => {
+    if (e.target === $('wrappedModal')) $('wrappedModal').classList.remove('open');
+  });
+
+  restoreColors();
+  restoreTheme();
+})();
+</script>
+</body>
+</html>
